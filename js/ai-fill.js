@@ -3,7 +3,7 @@
 import { apiJson } from './api.js';
 import { cloudUserHeader } from './cloud-scenarios.js';
 import { getCloudUsername } from './scenario-manager.js';
-import { replaceState } from './state.js';
+import { replaceState, getState, resolveDocumentType } from './state.js';
 import { rebindAll } from './form.js';
 import { report, withButtonBusy } from './ui-feedback.js';
 import { fillFromAi } from './ai-state.js';
@@ -20,6 +20,8 @@ export async function setupAiFill() {
     globalBl.querySelectorAll('option').forEach((o) => blSelect.appendChild(o.cloneNode(true)));
     const counter = document.getElementById('ai-fill-counter');
     const submit = document.getElementById('btn-ai-fill-submit');
+    const docTypeNote = document.getElementById('ai-fill-doctype');
+    const docTypeLabel = () => (resolveDocumentType(getState()) === 'ueberweisung' ? 'Überweisung' : 'Entlassungsbrief');
 
     try {
         const status = await apiJson('/api/ai/status');
@@ -37,6 +39,7 @@ export async function setupAiFill() {
     textarea.addEventListener('input', updateCounter);
     openBtn.addEventListener('click', () => {
         blSelect.value = globalBl.value; // start from what the form already has
+        docTypeNote.textContent = `Dokumenttyp: ${docTypeLabel()} (im Formular unter „Dokumenttyp“ änderbar).`;
         updateCounter();
     });
     blSelect.addEventListener('change', () => {
@@ -48,12 +51,14 @@ export async function setupAiFill() {
     updateCounter();
 
     submit.addEventListener('click', async () => {
-        if (!window.confirm('Das aktuelle Formular wird mit KI-generierten Daten überschrieben. Fortfahren?')) return;
+        const hidden = resolveDocumentType(getState()) === 'ueberweisung' ? ' Die ausgeblendeten Entlassungsbrief-Angaben werden dabei geleert.' : '';
+        if (!window.confirm(`Das aktuelle Formular wird mit KI-generierten Daten überschrieben.${hidden} Fortfahren?`)) return;
         await withButtonBusy(submit, 'KI arbeitet…', async () => {
             try {
                 const outcome = await fillFromAi({
                     prompt: textarea.value.trim(),
                     bundesland: blSelect.value,
+                    documentType: resolveDocumentType(getState()),
                     headers: cloudUserHeader(getCloudUsername()),
                     fetchJson: apiJson,
                     isDialogOpen: () => dialog.open,

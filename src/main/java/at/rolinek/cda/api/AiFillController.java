@@ -29,9 +29,9 @@ public class AiFillController {
 
     private static final Logger LOG = LoggerFactory.getLogger(AiFillController.class);
 
-    public record FillRequest(String prompt) {}
+    public record FillRequest(String prompt, String documentType) {}
 
-    public record FillResponse(AiFillState state) {}
+    public record FillResponse<T>(T state) {}
 
     private final AiClient client;
     private final AiBudgetService budget;
@@ -49,7 +49,7 @@ public class AiFillController {
     }
 
     @PostMapping("/fill")
-    public FillResponse fill(@RequestBody(required = false) FillRequest body,
+    public FillResponse<?> fill(@RequestBody(required = false) FillRequest body,
                              @RequestHeader(name = UsageRecordingFilter.USER_HEADER, required = false) String userHeader,
                              HttpServletRequest request) {
         String prompt = body == null || body.prompt() == null ? "" : body.prompt().strip();
@@ -58,6 +58,7 @@ public class AiFillController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Bitte eine kurze Beschreibung eingeben (höchstens " + max + " Zeichen).");
         }
+        boolean ueberweisung = isUeberweisung(body == null ? null : body.documentType());
         String user = UsageRecorder.normalizeUsername(UsageRecordingFilter.decodeUser(userHeader));
         try {
             budget.checkAllowed(user, IpPrefix.of(ClientIp.from(request)));
@@ -66,13 +67,25 @@ public class AiFillController {
             throw ex;
         }
         try {
+            if (ueberweisung) {
+                AiClient.UeberweisungResult result = client.fillUeberweisung(prompt);
+                usageRecorder.record(UsageType.AI_FILL, 200, user, request, "", result.inputTokens(), result.outputTokens());
+                return new FillResponse<>(result.state());
+            }
             AiClient.Result result = client.fill(prompt);
             usageRecorder.record(UsageType.AI_FILL, 200, user, request, "", result.inputTokens(), result.outputTokens());
-            return new FillResponse(result.state());
+            return new FillResponse<>(result.state());
         } catch (AiClientException ex) {
             LOG.warn("event=ai_fill_failed reason={}", ex.getMessage());
             usageRecorder.record(UsageType.AI_FILL, 502, user, request, "", ex.inputTokens(), ex.outputTokens());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage());
         }
+    }
+
+    /** Missing, empty or "entlassung" mean the Entlassungsbrief; anything but "ueberweisung" besides that is a 400. */
+    private static boolean isUeberweisung(String documentType) {
+        if (documentType == null || documentType.isBlank() || documentType.equals("entlassung")) return false;
+        if (documentType.equals("ueberweisung")) return true;
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unbekannter Dokumenttyp.");
     }
 }

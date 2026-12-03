@@ -1,5 +1,5 @@
 import { test, expect, describe } from 'bun:test';
-import { isValidSvnr, generateRandomPatient } from '../faker.js';
+import { isValidSvnr, generateRandomPatient, generateRandomPractice } from '../faker.js';
 
 // ---------------------------------------------------------------------------
 // isValidSvnr — valid SVNRs
@@ -52,5 +52,24 @@ describe('isValidSvnr – invalid inputs', () => {
         // "1234567890": lfd=123, check=4, dd=56, mm=78, yy=90
         // weights: 3,7,9,5,8,4,2,1,6  → 1*3+2*7+3*9+5*5+6*8+7*4+8*2+9*1+0*6 = 3+14+27+25+48+28+16+9+0 = 170; 170%11=5 ≠ 4
         expect(isValidSvnr('1234567890')).toBe(false);
+    });
+});
+
+describe('generateRandomPractice', () => {
+    const doctor = { title: 'Dr.', givenName: 'Karl', familyName: 'Huber' };
+
+    test('names the practice after the Hausarzt and has a full address', () => {
+        const org = generateRandomPractice('W', doctor);
+        expect(org.name).toContain('Huber');
+        expect(org.phone).not.toBe('');
+        expect(org.address.postalCode).not.toBe('');
+        expect(org.address.street).not.toBe('');
+        expect(org.address.houseNumber).not.toBe('');
+        expect(org.address.country).toBe('A');
+    });
+
+    test('works without a Bundesland and for an unknown one', () => {
+        expect(generateRandomPractice(null, doctor).address.city).not.toBe('');
+        expect(generateRandomPractice('XX', doctor).address.city).not.toBe('');
     });
 });

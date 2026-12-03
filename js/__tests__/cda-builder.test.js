@@ -1,5 +1,6 @@
 import { test, expect, describe } from 'bun:test';
-import { escapeXml, toHl7Time } from '../cda-builder.js';
+import { escapeXml, toHl7Time, composeDocument, renderSection, renderBrieftextSection } from '../cda-builder.js';
+import { defaultState } from '../state.js';
 
 // ---------------------------------------------------------------------------
 // escapeXml
@@ -95,5 +96,59 @@ describe('toHl7Time', () => {
         const result = toHl7Time('2024-06-15T12:00');
         // Format: 8 date chars + 6 time chars + sign + 4 tz chars = 19 chars
         expect(result).toMatch(/^\d{8}\d{6}[+-]\d{4}$/);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// composeDocument / renderSection / renderBrieftextSection overrides
+// ---------------------------------------------------------------------------
+
+describe('configurable document header', () => {
+    const base = () => {
+        const state = defaultState();
+        return {
+            documentMeta: { title: 'T', code: 'X', codeDisplayName: 'x' },
+            patient: state.patient,
+            author: state.author,
+            organization: state.organization,
+            encounter: state.encounter,
+            sections: [],
+        };
+    };
+
+    test('default header keeps the three ELGA templateIds', () => {
+        const xml = composeDocument(base());
+        expect(xml).toContain('root="1.2.40.0.34.11.2"');
+        expect(xml).toContain('root="1.2.40.0.34.11.2.0.1"');
+        expect(xml).toContain('documentationOf');
+        expect(xml).toContain('encompassingEncounter');
+    });
+
+    test('documentMeta.templateIds replaces the header templateIds', () => {
+        const xml = composeDocument({ ...base(), documentMeta: { ...base().documentMeta, templateIds: ['1.2.40.0.34.11.1'] } });
+        const header = xml.slice(0, xml.indexOf('<id extension'));
+        expect(header.match(/<templateId/g)).toHaveLength(1);
+        expect(header).toContain('root="1.2.40.0.34.11.1"');
+    });
+
+    test('documentMeta.omitEncounter drops documentationOf and encompassingEncounter', () => {
+        const xml = composeDocument({ ...base(), documentMeta: { ...base().documentMeta, omitEncounter: true } });
+        expect(xml).not.toContain('documentationOf');
+        expect(xml).not.toContain('encompassingEncounter');
+    });
+
+    test('renderSection without templateId emits no templateId element', () => {
+        const xml = renderSection({ code: '42349-1', displayName: 'Reason', title: 'Grund', narrative: '<paragraph>x</paragraph>' });
+        expect(xml).not.toContain('<templateId');
+    });
+
+    test('renderBrieftextSection uses the fallback text only when brieftext is empty', () => {
+        const state = defaultState();
+        expect(renderBrieftextSection(state, 'Hallo Fallback')).toContain('Hallo Fallback');
+        state.brieftext.text = 'Eigener Text';
+        const xml = renderBrieftextSection(state, 'Hallo Fallback');
+        expect(xml).toContain('Eigener Text');
+        expect(xml).not.toContain('Hallo Fallback');
+        expect(renderBrieftextSection(defaultState())).toContain('wir berichten Ihnen');
     });
 });

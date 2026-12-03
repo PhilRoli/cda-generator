@@ -136,4 +136,47 @@ class AiFillControllerTest {
         given(budget.enabled()).willReturn(false);
         mvc.perform(get("/api/ai/status")).andExpect(jsonPath("$.enabled").value(false));
     }
+
+    @Test
+    void ueberweisungRequestUsesTheUeberweisungPath() throws Exception {
+        given(client.fillUeberweisung("Niereninsuffizienz"))
+            .willReturn(new AiClient.UeberweisungResult(AiFillStateFixtures.sampleUeberweisung(), 10, 20));
+
+        fill("{\"prompt\":\"Niereninsuffizienz\",\"documentType\":\"ueberweisung\"}", "anna")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.state.ueberweisung.fachrichtung").value("Nephrologie"));
+
+        verify(client, never()).fill(anyString());
+        verify(usageRecorder).record(eq(UsageType.AI_FILL), eq(200), eq("anna"), any(), eq(""), eq(10L), eq(20L));
+    }
+
+    @Test
+    void entlassungOrMissingDocumentTypeKeepsTheExistingPath() throws Exception {
+        given(client.fill(anyString())).willReturn(new AiClient.Result(AiFillStateFixtures.sample(), 1, 1));
+
+        fill("{\"prompt\":\"Test\",\"documentType\":\"entlassung\"}", null).andExpect(status().isOk());
+        fill("{\"prompt\":\"Test\",\"documentType\":\"\"}", null).andExpect(status().isOk());
+        fill("{\"prompt\":\"Test\"}", null).andExpect(status().isOk());
+
+        verify(client, never()).fillUeberweisung(anyString());
+    }
+
+    @Test
+    void unknownDocumentTypeIs400WithoutUpstreamCall() throws Exception {
+        fill("{\"prompt\":\"Test\",\"documentType\":\"foo\"}", null)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Dokumenttyp")));
+
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void ueberweisungUpstreamFailureIs502() throws Exception {
+        given(client.fillUeberweisung(anyString())).willThrow(new AiClientException("Die KI hat diese Anfrage abgelehnt."));
+
+        fill("{\"prompt\":\"Test\",\"documentType\":\"ueberweisung\"}", "anna")
+            .andExpect(status().isBadGateway());
+
+        verify(usageRecorder).record(eq(UsageType.AI_FILL), eq(502), eq("anna"), any(), eq(""), eq(0L), eq(0L));
+    }
 }

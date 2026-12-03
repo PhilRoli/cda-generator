@@ -1,7 +1,7 @@
 // Form bindings: data-bind inputs <-> state, SVNR validation, Patientenverfügung toggling.
 
 import { isValidSvnr } from './faker.js';
-import { getState, saveState, getByPath, setByPath } from './state.js';
+import { getState, saveState, getByPath, setByPath, resolveDocumentType } from './state.js';
 import { renderAllLists } from './lists.js';
 
 export function bindInputs() {
@@ -64,6 +64,25 @@ export function rebindAll() {
     renderAllLists();
     updatePvVisibility();
     updateSvnrMarking();
+    applyDocumentType(resolveDocumentType(getState()));
+}
+
+/** Shows only the form parts of the document type and relabels the sender headings. Never touches the state. */
+export function applyDocumentType(type) {
+    document.querySelectorAll('[data-doctype]').forEach((el) => {
+        el.classList.toggle('hidden', el.getAttribute('data-doctype') !== type);
+    });
+    document.querySelectorAll('[data-label-ueberweisung]').forEach((el) => {
+        if (!el.hasAttribute('data-label-entlassung')) el.setAttribute('data-label-entlassung', el.textContent);
+        el.textContent = el.getAttribute(type === 'ueberweisung' ? 'data-label-ueberweisung' : 'data-label-entlassung');
+    });
+}
+
+export function setupDocumentType() {
+    const sel = document.getElementById('document-type');
+    if (!sel) return;
+    sel.addEventListener('change', () => applyDocumentType(resolveDocumentType(getState())));
+    applyDocumentType(resolveDocumentType(getState()));
 }
 
 // Patientenverfügung — Felder je nach Status ein-/ausblenden

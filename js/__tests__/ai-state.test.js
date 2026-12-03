@@ -108,7 +108,7 @@ describe('fillFromAi', () => {
         expect(await result).toBe('applied');
         expect(calls.requests[0].url).toBe('/api/ai/fill');
         expect(calls.requests[0].options.headers['X-Cda-User']).toBe('anna');
-        expect(JSON.parse(calls.requests[0].options.body)).toEqual({ prompt: 'Herzinsuffizienz' });
+        expect(JSON.parse(calls.requests[0].options.body)).toEqual({ prompt: 'Herzinsuffizienz', documentType: 'entlassung' });
         expect(calls.applied).toHaveLength(1);
         expect(calls.applied[0].patient.givenName).toBe('Franz');
         expect(calls.applied[0].patient.address.postalCode.startsWith('5')).toBe(true); // Salzburg address pool
@@ -217,5 +217,75 @@ describe('department vocabulary', () => {
         const block = /enum Department \{([^}]*)\}/.exec(java)[1];
         const names = block.split(',').map((n) => n.trim()).filter(Boolean);
         expect(Object.keys(DEPARTMENTS).sort()).toEqual([...names].sort());
+    });
+});
+
+describe('buildStateFromAi – Überweisung', () => {
+    const aiUeberweisung = () => ({
+        patient: { givenName: 'Franz', familyName: 'Huber', gender: 'M', birthDate: '1947-05-03', phone: '06641234567' },
+        author: { title: 'Dr.', givenName: 'Karl', familyName: 'Berger' },
+        ueberweisung: {
+            fachrichtung: 'Nephrologie',
+            zuweisungsgrund: 'Kreatinin 4,2 mg/dl, Kalium 6,1 mmol/l.',
+            verdachtsdiagnose: 'Chronische Niereninsuffizienz',
+        },
+    });
+    const opts = { documentType: 'ueberweisung', bundesland: 'S' };
+
+    test('sets the type client-side, keeps the AI texts and generates SVNR, address and a Hausarzt practice', () => {
+        const s = buildStateFromAi(aiUeberweisung(), opts);
+        expect(s.documentType).toBe('ueberweisung');
+        expect(s.ueberweisung.fachrichtung).toBe('Nephrologie');
+        expect(s.ueberweisung.zuweisungsgrund).toContain('Kreatinin');
+        expect(s.author.familyName).toBe('Berger');
+        expect(isValidSvnr(s.patient.svnr)).toBe(true);
+        expect(s.patient.address.country).toBe('A');
+        expect(s.organization.name).toContain('Berger');
+        expect(s.organization.name).not.toContain('Klinikum');
+        expect(s.organization.address.postalCode).not.toBe('');
+    });
+
+    test('a hostile documentType in the AI output cannot change the requested type', () => {
+        expect(buildStateFromAi({ ...aiUeberweisung(), documentType: 'entlassung' }, opts).documentType).toBe('ueberweisung');
+        expect(buildStateFromAi({ ...ai(), documentType: 'ueberweisung' }).documentType).toBe('entlassung');
+    });
+
+    test('an empty or incomplete AI answer still yields a shape-safe state', () => {
+        const s = buildStateFromAi({}, opts);
+        expect(s.ueberweisung).toEqual({ fachrichtung: '', zuweisungsgrund: '', verdachtsdiagnose: '' });
+        expect(isValidSvnr(s.patient.svnr)).toBe(true);
+        const partial = buildStateFromAi({ ueberweisung: { fachrichtung: 'Kardiologie' } }, opts);
+        expect(partial.ueberweisung.zuweisungsgrund).toBe('');
+    });
+
+    test('leaves no demo Entlassungsbrief content behind (it would contradict the new patient)', () => {
+        const s = buildStateFromAi(aiUeberweisung(), opts);
+        for (const key of ['aufnahmegrund', 'anamnese', 'verlauf', 'empfehlungen']) expect(s[key]).toBe('');
+        for (const key of ['diagnosen', 'vorerkrankungen', 'medikation', 'allergien', 'risikofaktoren']) {
+            expect(s[key]).toEqual([]);
+        }
+        expect(s.encounter.ward).toBe('');
+        expect(s.patientenverfuegung).toEqual({ status: 'unbekannt', hinterlegtBei: '', datum: '', gueltigBis: '', bemerkung: '' });
+        expect(JSON.stringify(s)).not.toContain('Gruber');
+    });
+
+    test('fillFromAi sends the documentType and applies an Überweisung state', async () => {
+        const requests = [];
+        const applied = [];
+        const outcome = await fillFromAi({
+            prompt: 'Niereninsuffizienz',
+            bundesland: 'S',
+            documentType: 'ueberweisung',
+            headers: {},
+            fetchJson: async (_url, options) => {
+                requests.push(JSON.parse(options.body));
+                return { state: aiUeberweisung() };
+            },
+            isDialogOpen: () => true,
+            apply: (state) => applied.push(state),
+        });
+        expect(outcome).toBe('applied');
+        expect(requests[0]).toEqual({ prompt: 'Niereninsuffizienz', documentType: 'ueberweisung' });
+        expect(applied[0].documentType).toBe('ueberweisung');
     });
 });

@@ -9,7 +9,7 @@ function escapeHtml(str) {
 }
 
 // Konvertiert mehrzeiligen Freitext in CDA-narrative <paragraph>-Blöcke.
-function paragraphsFromText(text) {
+export function paragraphsFromText(text) {
     if (!text) return '<paragraph/>';
     return text
         .split(/\n\n+/)
