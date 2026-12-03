@@ -161,4 +161,10 @@ class ClaudeAiClientTest {
             .contains("Fachrichtung")
             .doesNotContain("department");
     }
+
+    @Test
+    void ueberweisungPromptCarriesTodaysDateSoAgesAreCalculatedFromIt() {
+        assertThat(ClaudeAiClient.UEBERWEISUNG_SYSTEM_PROMPT.formatted(java.time.LocalDate.of(2026, 12, 3)))
+            .contains("2026-12-03");
+    }
 }

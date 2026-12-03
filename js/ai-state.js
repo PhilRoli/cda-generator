@@ -58,6 +58,14 @@ function completePatient(next, bundesland) {
     next.patient.svnr = generateSvnr(birth);
 }
 
+/** Entlassungsbrief-only fields: the demo defaults would contradict the AI's patient once the user switches back. */
+function clearEntlassungContent(next) {
+    for (const key of TEXT_KEYS) next[key] = '';
+    for (const key of LIST_KEYS) next[key] = [];
+    next.encounter.ward = '';
+    next.patientenverfuegung = { status: 'unbekannt', hinterlegtBei: '', datum: '', gueltigBis: '', bemerkung: '' };
+}
+
 /** documentType is the requested one, never taken from the AI output. */
 export function buildStateFromAi(
     aiState,
@@ -67,6 +75,7 @@ export function buildStateFromAi(
     next.documentType = documentType === 'ueberweisung' ? 'ueberweisung' : 'entlassung';
     if (!['M', 'F'].includes(next.patient.gender)) next.patient.gender = 'F';
     if (next.documentType === 'ueberweisung') {
+        clearEntlassungContent(next);
         next.organization = generateRandomPractice(bundesland || null, next.author);
         completePatient(next, bundesland);
         return next;

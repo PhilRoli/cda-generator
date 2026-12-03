@@ -258,6 +258,17 @@ describe('buildStateFromAi – Überweisung', () => {
         expect(partial.ueberweisung.zuweisungsgrund).toBe('');
     });
 
+    test('leaves no demo Entlassungsbrief content behind (it would contradict the new patient)', () => {
+        const s = buildStateFromAi(aiUeberweisung(), opts);
+        for (const key of ['aufnahmegrund', 'anamnese', 'verlauf', 'empfehlungen']) expect(s[key]).toBe('');
+        for (const key of ['diagnosen', 'vorerkrankungen', 'medikation', 'allergien', 'risikofaktoren']) {
+            expect(s[key]).toEqual([]);
+        }
+        expect(s.encounter.ward).toBe('');
+        expect(s.patientenverfuegung).toEqual({ status: 'unbekannt', hinterlegtBei: '', datum: '', gueltigBis: '', bemerkung: '' });
+        expect(JSON.stringify(s)).not.toContain('Gruber');
+    });
+
     test('fillFromAi sends the documentType and applies an Überweisung state', async () => {
         const requests = [];
         const applied = [];

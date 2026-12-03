@@ -51,7 +51,8 @@ export async function setupAiFill() {
     updateCounter();
 
     submit.addEventListener('click', async () => {
-        if (!window.confirm('Das aktuelle Formular wird mit KI-generierten Daten überschrieben. Fortfahren?')) return;
+        const hidden = resolveDocumentType(getState()) === 'ueberweisung' ? ' Die ausgeblendeten Entlassungsbrief-Angaben werden dabei geleert.' : '';
+        if (!window.confirm(`Das aktuelle Formular wird mit KI-generierten Daten überschrieben.${hidden} Fortfahren?`)) return;
         await withButtonBusy(submit, 'KI arbeitet…', async () => {
             try {
                 const outcome = await fillFromAi({
