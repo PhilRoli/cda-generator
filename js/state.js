@@ -4,6 +4,13 @@ import { sanitizeState } from './sanitize-state.js';
 
 const STORAGE_KEY = 'cda-uebung:last';
 
+export const DOCUMENT_TYPES = ['entlassung', 'ueberweisung'];
+
+/** The document type of a state; unknown or missing values mean the Entlassungsbrief. */
+export function resolveDocumentType(state) {
+    return DOCUMENT_TYPES.includes(state?.documentType) ? state.documentType : 'entlassung';
+}
+
 // Sinnvolle Default-Inhalte (RD-Übungs-tauglich, leicht anpassbar)
 export function defaultState() {
     const today = new Date();
@@ -16,6 +23,8 @@ export function defaultState() {
     discharge.setHours(11, 0, 0, 0);
 
     return {
+        documentType: 'entlassung',
+        ueberweisung: { fachrichtung: '', zuweisungsgrund: '', verdachtsdiagnose: '' },
         documentDate: isoLocal(discharge),
         patient: {
             givenName: 'Maria',
