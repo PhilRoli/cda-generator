@@ -4,6 +4,7 @@ Web-App zum Erzeugen von ELGA-CDA-Übungsdokumenten (Entlassungsbrief Ärztlich)
 
 Funktionen:
 
+- **Zwei Dokumenttypen:** Ärztlicher Entlassungsbrief und Überweisung (Hausarzt -> Fachrichtung, Auswahl nach den Patientendaten)
 - **Direkter PDF-Download** aus der App (`XML -> ELGA CDA2PDF -> Watermark`)
 - **Cloud-Szenarien mit Benutzername** (SQLite), inkl. automatischem Backup
 - **Admin-Funktionen** per Admin-Token (Löschen, Export/Import)
@@ -167,6 +168,8 @@ sudo systemctl reload caddy
 Der Button **✨ Mit KI ausfüllen** (BETA) füllt das gesamte Formular aus einer kurzen Fallbeschreibung aus
 (z.B. „78-jähriger Mann, Herzinsuffizienz, 5 Tage Kardiologie“). Das Backend ruft dazu die Claude API auf
 (Standard: `claude-haiku-5-5`, ca. 0,1 Cent pro Aufruf); der API-Schlüssel verlässt den Server nie.
+Der Dokumenttyp wird aus dem Formular übernommen: Bei einer **Überweisung** erzeugt die KI einen Hausarzt, eine Fachrichtung,
+einen Zuweisungsgrund und eine Verdachtsdiagnose (die Ordination wird zufällig im Bundesland erzeugt).
 Es dürfen nur fiktive Daten eingegeben werden, alle Inhalte müssen danach geprüft werden.
 
 Konfiguration (Server-`.env`, `/opt/apps/cda-uebung/.env`):
@@ -176,7 +179,7 @@ Konfiguration (Server-`.env`, `/opt/apps/cda-uebung/.env`):
 - `APP_AI_USER_DAILY_LIMIT` (Standard 20): Anfragen pro Benutzer bzw. gekürzter IP und UTC-Tag
 - `APP_AI_MONTHLY_BUDGET_USD` (Standard 40): geschätzte Kosten pro UTC-Monat, danach schaltet sich die Funktion ab
 
-Endpunkte: `POST /api/ai/fill` (`{"prompt": "..."}`, max. 1000 Zeichen), `GET /api/ai/status`.
+Endpunkte: `POST /api/ai/fill` (`{"prompt": "...", "documentType": "entlassung" | "ueberweisung"}`, `documentType` optional, max. 1000 Zeichen), `GET /api/ai/status`.
 Verbrauch und geschätzte Kosten: Admin-Bereich, Karte **KI-Fill (BETA)** (`GET /api/admin/stats/ai`).
 
 ## Hinweis

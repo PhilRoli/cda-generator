@@ -2,7 +2,7 @@
 
 import { defaultState } from './state.js';
 import { sanitizeState } from './sanitize-state.js';
-import { generateSvnr, generateRandomPatient } from './faker.js';
+import { generateSvnr, generateRandomPatient, generateRandomPractice } from './faker.js';
 import { DEPARTMENTS, HOSPITALS_BY_BUNDESLAND } from './hospitals.js';
 
 const PV_STATUS = ['unbekannt', 'keine', 'beachtlich', 'verbindlich', 'vorsorgevollmacht'];
@@ -46,9 +46,31 @@ export function nameBareTitles(text, familyName) {
     return text.replace(BARE_TITLE, (_, title, comma) => `${title} ${familyName}${comma} `);
 }
 
-export function buildStateFromAi(aiState, { bundesland = '', hospitals = HOSPITALS_BY_BUNDESLAND, random = Math.random } = {}) {
+/** The patient's address and a valid SVNR matching the birth date (both generated client-side, shared by all types). */
+function completePatient(next, bundesland) {
+    next.patient.address = generateRandomPatient(bundesland || null).address;
+    let birth = parseIsoDate(next.patient.birthDate);
+    if (!birth) {
+        // Keep the field and the SVNR's date part in agreement.
+        next.patient.birthDate = FALLBACK_BIRTH_DATE;
+        birth = parseIsoDate(FALLBACK_BIRTH_DATE);
+    }
+    next.patient.svnr = generateSvnr(birth);
+}
+
+/** documentType is the requested one, never taken from the AI output. */
+export function buildStateFromAi(
+    aiState,
+    { bundesland = '', hospitals = HOSPITALS_BY_BUNDESLAND, random = Math.random, documentType = 'entlassung' } = {},
+) {
     const next = sanitizeState(aiState, defaultState());
+    next.documentType = documentType === 'ueberweisung' ? 'ueberweisung' : 'entlassung';
     if (!['M', 'F'].includes(next.patient.gender)) next.patient.gender = 'F';
+    if (next.documentType === 'ueberweisung') {
+        next.organization = generateRandomPractice(bundesland || null, next.author);
+        completePatient(next, bundesland);
+        return next;
+    }
     if (!PV_STATUS.includes(next.patientenverfuegung.status)) next.patientenverfuegung.status = 'unbekannt';
     for (const key of LIST_KEYS) next[key] = next[key].filter((row) => !isBlankRow(row));
     for (const key of TEXT_KEYS) next[key] = nameBareTitles(next[key], next.patient.familyName);
@@ -66,16 +88,9 @@ export function buildStateFromAi(aiState, { bundesland = '', hospitals = HOSPITA
             country: 'A',
         };
     }
-    next.patient.address = generateRandomPatient(bundesland || null).address;
     next.documentDate = next.encounter.dischargeDate;
     next.encounter.caseId = '';
-    let birth = parseIsoDate(next.patient.birthDate);
-    if (!birth) {
-        // Keep the field and the SVNR's date part in agreement.
-        next.patient.birthDate = FALLBACK_BIRTH_DATE;
-        birth = parseIsoDate(FALLBACK_BIRTH_DATE);
-    }
-    next.patient.svnr = generateSvnr(birth);
+    completePatient(next, bundesland);
     return next;
 }
 
@@ -84,13 +99,13 @@ export function buildStateFromAi(aiState, { bundesland = '', hospitals = HOSPITA
  * (the user may have kept editing the form in the meantime).
  * @returns {Promise<'applied' | 'discarded'>}
  */
-export async function fillFromAi({ prompt, bundesland, headers, fetchJson, isDialogOpen, apply }) {
+export async function fillFromAi({ prompt, bundesland, documentType = 'entlassung', headers, fetchJson, isDialogOpen, apply }) {
     const response = await fetchJson('/api/ai/fill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, documentType }),
     });
     if (!isDialogOpen()) return 'discarded';
-    apply(buildStateFromAi(response.state, { bundesland }));
+    apply(buildStateFromAi(response.state, { bundesland, documentType }));
     return 'applied';
 }
