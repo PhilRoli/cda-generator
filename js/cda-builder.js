@@ -257,8 +257,8 @@ function defaultBrieftext(state) {
 }
 
 // Brieftext-Sektion mit eingebettetem Logo (observationMedia)
-export function renderBrieftextSection(state) {
-    const greeting = state.brieftext?.text || defaultBrieftext(state);
+export function renderBrieftextSection(state, fallbackText = defaultBrieftext(state)) {
+    const greeting = state.brieftext?.text || fallbackText;
     // CDA narrative: Zeilenumbrüche werden über <br/> oder <paragraph> abgebildet
     const paragraphs = greeting
         .split(/\n\n+/)
@@ -286,14 +286,13 @@ ${paragraphs}
 export function composeDocument({ documentMeta, patient, author, organization, encounter, sections, legalAuthTime }) {
     const time = documentMeta.effectiveTime || new Date().toISOString();
     const ansprechpartner = documentMeta.ansprechpartner || author;
+    const templateIds = documentMeta.templateIds || ['1.2.40.0.34.11.1', '1.2.40.0.34.11.2', '1.2.40.0.34.11.2.0.1'];
     return `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet type="text/xsl" href="${STYLESHEET_HREF}"?>
 <ClinicalDocument xmlns="${HL7_NS}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <realmCode code="AT"/>
 <typeId extension="POCD_HD000040" root="2.16.840.1.113883.1.3"/>
-<templateId assigningAuthorityName="ELGA" root="1.2.40.0.34.11.1"/>
-<templateId assigningAuthorityName="ELGA" root="1.2.40.0.34.11.2"/>
-<templateId assigningAuthorityName="ELGA" root="1.2.40.0.34.11.2.0.1"/>
+${templateIds.map((root) => `<templateId assigningAuthorityName="ELGA" root="${escapeXml(root)}"/>`).join('\n')}
 <id extension="${uuid()}" root="1.2.40.0.34.99.111.1.1"/>
 <code code="${escapeXml(documentMeta.code || '11490-0')}" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="${escapeXml(documentMeta.codeDisplayName || 'Discharge summarization Note')}"/>
 <title>${escapeXml(documentMeta.title || 'Entlassungsbrief')}</title>
@@ -307,8 +306,8 @@ ${renderAuthor(author, organization, time)}
 ${renderCustodian(organization)}
 ${renderLegalAuthenticator(author, organization, legalAuthTime || time)}
 ${renderParticipantAnsprechpartner(ansprechpartner, organization)}
-${renderDocumentationOf(encounter)}
-${renderEncompassingEncounter(encounter, organization)}
+${documentMeta.omitEncounter ? '' : renderDocumentationOf(encounter)}
+${documentMeta.omitEncounter ? '' : renderEncompassingEncounter(encounter, organization)}
 <component>
 <structuredBody>
 ${sections.join('\n')}
@@ -321,8 +320,7 @@ ${sections.join('\n')}
 export function renderSection({ templateId, code, codeSystem, codeSystemName, displayName, title, narrative }) {
     return `<component typeCode="COMP">
 <section classCode="DOCSECT">
-<templateId root="${templateId}"/>
-<code code="${escapeXml(code)}" codeSystem="${codeSystem || '2.16.840.1.113883.6.1'}" codeSystemName="${codeSystemName || 'LOINC'}" displayName="${escapeXml(displayName)}"/>
+${templateId ? `<templateId root="${templateId}"/>\n` : ''}<code code="${escapeXml(code)}" codeSystem="${codeSystem || '2.16.840.1.113883.6.1'}" codeSystemName="${codeSystemName || 'LOINC'}" displayName="${escapeXml(displayName)}"/>
 <title>${escapeXml(title)}</title>
 <text>
 ${narrative}
