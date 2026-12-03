@@ -1,12 +1,12 @@
 // Entry point: wires up the form, buttons, dialogs and the scenario manager.
 
-import { generateRandomPatient, generateRandomDoctor } from './faker.js';
-import { buildEntlassungsbrief } from './doctype-entlassung.js';
+import { generateRandomPatient, generateRandomDoctor, generateRandomPractice } from './faker.js';
+import { buildDocument } from './build-document.js';
 import { LOGO_DATA_URI } from './logo-base64.js';
 import { HOSPITALS_BY_BUNDESLAND } from './hospitals.js';
-import { getState, replaceState, saveState, defaultState } from './state.js';
+import { getState, replaceState, saveState, defaultState, resolveDocumentType } from './state.js';
 import { renderAllLists, setupListAddButtons, setupQuickAddDropdowns } from './lists.js';
-import { bindInputs, rebindAll, setupPvVisibility, setupSvnrValidation, svnrIsAcceptable, updateSvnrMarking } from './form.js';
+import { bindInputs, rebindAll, setupPvVisibility, setupDocumentType, setupSvnrValidation, svnrIsAcceptable, updateSvnrMarking } from './form.js';
 import { setupScenarioManager, getCloudUsername } from './scenario-manager.js';
 import { setupAiFill } from './ai-fill.js';
 import { cloudUserHeader } from './cloud-scenarios.js';
@@ -26,9 +26,7 @@ function validateAndBuild() {
         updateSvnrMarking();
         return null;
     }
-    const family = (state.patient.familyName || 'anonym').toLowerCase();
-    const xmlFilename = `entlassungsbrief-${family}-${(state.documentDate || '').slice(0, 10)}.xml`;
-    return { xml: buildEntlassungsbrief(state), xmlFilename };
+    return buildDocument(state);
 }
 
 function setupButtons() {
@@ -44,6 +42,9 @@ function setupButtons() {
     document.getElementById('btn-faker-doctor').addEventListener('click', () => {
         const state = getState();
         state.author = generateRandomDoctor();
+        if (resolveDocumentType(state) === 'ueberweisung') {
+            state.organization = generateRandomPractice(document.getElementById('global-bundesland')?.value || null, state.author);
+        }
         saveState();
         rebindAll();
         report(`Arzt generiert: ${state.author.title} ${state.author.givenName} ${state.author.familyName}`, 'success');
@@ -161,6 +162,7 @@ function init() {
     setupScenarioManager();
     setupAiFill();
     setupPvVisibility();
+    setupDocumentType();
     setupHospitalSelector();
     initVersionBadge();
 

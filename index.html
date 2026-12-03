@@ -112,10 +112,28 @@
                 </div>
             </section>
 
+            <!-- Dokumenttyp -->
+            <section class="form-section">
+                <h2>Dokumenttyp</h2>
+                <p class="section-help">
+                    Welches Dokument soll erzeugt werden? Patientendaten bleiben gleich; bei einer Überweisung ist der
+                    Absender eine Hausarzt-Ordination.
+                </p>
+                <div class="grid-2">
+                    <label>
+                        <span class="label-text">Dokumenttyp</span>
+                        <select data-bind="documentType" id="document-type">
+                            <option value="entlassung">Entlassungsbrief</option>
+                            <option value="ueberweisung">Überweisung</option>
+                        </select>
+                    </label>
+                </div>
+            </section>
+
             <!-- Aufenthalt -->
             <section class="form-section">
-                <h2>Krankenhaus</h2>
-                <div class="mb-control">
+                <h2 data-label-ueberweisung="Hausarzt / Ordination">Krankenhaus</h2>
+                <div class="mb-control" data-doctype="entlassung">
                     <label>
                         <span class="label-text">Krankenhaus (Quick-Select)</span>
                         <select id="org-hospital-select" disabled>
@@ -146,6 +164,7 @@
                     /></label>
                 </div>
 
+                <div data-doctype="entlassung">
                 <h2 class="mt-section">Aufenthalt</h2>
                 <div class="grid-2">
                     <label>
@@ -169,8 +188,9 @@
                         ><span class="label-text">Station / Abteilung</span><input type="text" data-bind="encounter.ward"
                     /></label>
                 </div>
+                </div>
 
-                <h2 class="mt-section">Behandelnde/r Ärztin/Arzt</h2>
+                <h2 class="mt-section" data-label-ueberweisung="Hausarzt / Hausärztin">Behandelnde/r Ärztin/Arzt</h2>
                 <div class="section-actions">
                     <button class="btn" id="btn-faker-doctor">🎲 Zufälligen Arzt</button>
                 </div>
@@ -205,8 +225,28 @@
                 </label>
             </section>
 
+            <!-- Überweisung -->
+            <section class="form-section" data-doctype="ueberweisung">
+                <h2>Überweisung</h2>
+                <p class="section-help">
+                    Kurzer Hausarzttext: Der Zuweisungsgrund darf auf den Zustand des Patienten hinweisen.
+                </p>
+                <label>
+                    <span class="label-text">Überweisung an (Fachrichtung)</span>
+                    <input type="text" data-bind="ueberweisung.fachrichtung" placeholder="z.B. Nephrologie" />
+                </label>
+                <label>
+                    <span class="label-text">Zuweisungsgrund / Fragestellung</span>
+                    <textarea data-bind="ueberweisung.zuweisungsgrund" rows="4"></textarea>
+                </label>
+                <label>
+                    <span class="label-text">Verdachtsdiagnose</span>
+                    <textarea data-bind="ueberweisung.verdachtsdiagnose" rows="2"></textarea>
+                </label>
+            </section>
+
             <!-- Aufnahmegrund -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Aufnahmegrund</h2>
                 <p class="section-help">Kurzbeschreibung des Grundes für die stationäre Aufnahme.</p>
                 <label>
@@ -216,7 +256,7 @@
             </section>
 
             <!-- Diagnosen -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Diagnosen bei Entlassung</h2>
                 <p class="section-help">Pro Zeile eine Diagnose im Klartext.</p>
                 <div id="diagnosen-list" class="row-list"></div>
@@ -224,7 +264,7 @@
             </section>
 
             <!-- Allergien -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Allergien und Intoleranzen</h2>
                 <p class="section-help">Pro Zeile eine bekannte Allergie oder Unverträglichkeit.</p>
                 <div id="allergien-list" class="row-list"></div>
@@ -232,7 +272,7 @@
             </section>
 
             <!-- Anamnese -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Anamnese / Vorerkrankungen</h2>
                 <p class="section-help">Bekannte Vorerkrankungen als Liste, ergänzend Freitext zur aktuellen Anamnese.</p>
                 <h2 class="subhead">Vorerkrankungen</h2>
@@ -246,7 +286,7 @@
             </section>
 
             <!-- Risikofaktoren -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Risikofaktoren</h2>
                 <p class="section-help">
                     Z.B. Nikotin-/Alkoholkonsum, familiäre Disposition, Adipositas, Bewegungsmangel, berufliche Exposition.
@@ -256,7 +296,7 @@
             </section>
 
             <!-- Verlauf -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Aufenthaltsverlauf</h2>
                 <p class="section-help">Verlauf der Behandlung — Operationen, Komplikationen, Therapiewechsel, etc.</p>
                 <label>
@@ -266,7 +306,7 @@
             </section>
 
             <!-- Medikation -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Medikation bei Entlassung</h2>
                 <p class="section-help">
                     Medikament inkl. Stärke (z.B. <code>Ramipril 5 mg</code>), Schema-Format:
@@ -277,7 +317,7 @@
             </section>
 
             <!-- Empfehlungen -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Empfehlungen / Weiteres Procedere</h2>
                 <p class="section-help">Z.B. Nachkontrollen, Wundversorgung, Mobilisationshinweise, Verhaltensregeln.</p>
                 <label>
@@ -287,7 +327,7 @@
             </section>
 
             <!-- Patientenverfügung -->
-            <section class="form-section">
+            <section class="form-section" data-doctype="entlassung">
                 <h2>Patientenverfügungsstatus</h2>
                 <p class="section-help">
                     Status einer eventuell vorliegenden Patientenverfügung. Weitere Felder erscheinen je nach Status.

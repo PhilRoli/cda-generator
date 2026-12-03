@@ -232,6 +232,24 @@ export function generateRandomDoctor() {
     return { title, givenName, familyName };
 }
 
+/** Hausarzt-Ordination für Überweisungen: Name nach dem Arzt, Adresse aus dem Pool des Bundeslands. */
+export function generateRandomPractice(bundesland, doctor) {
+    const pool = bundesland ? ADRESSEN.filter((a) => a.bundesland === bundesland) : ADRESSEN;
+    const adr = pick(pool.length ? pool : ADRESSEN);
+    const titleName = [doctor?.title, doctor?.familyName].filter(Boolean).join(' ');
+    return {
+        name: `Praxis für Allgemeinmedizin ${titleName}`.trim(),
+        phone: `+43(0)${randInt(1000, 9999)}${randInt(10000, 99999)}`,
+        address: {
+            street: adr.street,
+            houseNumber: String(randInt(1, 120)),
+            postalCode: adr.plz,
+            city: adr.city,
+            country: 'A',
+        },
+    };
+}
+
 // Externe Validierung (z.B. für Tests / Eingabe-Validierung)
 export function isValidSvnr(svnr) {
     if (!/^\d{10}$/.test(svnr)) return false;
