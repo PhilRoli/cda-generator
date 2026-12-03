@@ -113,4 +113,52 @@ class ClaudeAiClientTest {
             .isEqualTo("AnthropicInvalidDataException")
             .doesNotContain("SECRET");
     }
+
+    @SuppressWarnings("unchecked")
+    private StructuredMessage<AiFillUeberweisungState> ueberweisungResponse(Optional<StopReason> stop) {
+        Usage usage = mock(Usage.class);
+        given(usage.inputTokens()).willReturn(120L);
+        given(usage.outputTokens()).willReturn(4000L);
+        StructuredMessage<AiFillUeberweisungState> response = mock(StructuredMessage.class);
+        given(response.stopReason()).willReturn(stop);
+        given(response.usage()).willReturn(usage);
+        return response;
+    }
+
+    @Test
+    void ueberweisungRefusalAndTruncationUseTheSameUserMessages() {
+        assertThatThrownBy(() -> client.interpretUeberweisung(ueberweisungResponse(Optional.of(StopReason.REFUSAL))))
+            .isInstanceOfSatisfying(AiClientException.class, ex -> {
+                assertThat(ex.getMessage()).contains("abgelehnt");
+                assertThat(ex.inputTokens()).isEqualTo(120L);
+            });
+        assertThatThrownBy(() -> client.interpretUeberweisung(ueberweisungResponse(Optional.of(StopReason.MAX_TOKENS))))
+            .isInstanceOfSatisfying(AiClientException.class, ex -> assertThat(ex.getMessage()).contains("unvollständig"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void ueberweisungResultCarriesTheParsedStateAndTokens() throws Exception {
+        StructuredTextBlock<AiFillUeberweisungState> text = mock(StructuredTextBlock.class);
+        given(text.text()).willReturn(AiFillStateFixtures.sampleUeberweisung());
+        StructuredContentBlock<AiFillUeberweisungState> block = mock(StructuredContentBlock.class);
+        given(block.text()).willReturn(Optional.of(text));
+        StructuredMessage<AiFillUeberweisungState> response = ueberweisungResponse(Optional.empty());
+        given(response.content()).willReturn(List.of(block));
+
+        AiClient.UeberweisungResult result = client.interpretUeberweisung(response);
+
+        assertThat(result.state()).isEqualTo(AiFillStateFixtures.sampleUeberweisung());
+        assertThat(result.inputTokens()).isEqualTo(120L);
+        assertThat(result.outputTokens()).isEqualTo(4000L);
+    }
+
+    @Test
+    void ueberweisungPromptIsAHausarztBriefThatHintsWithoutNamingTheCondition() {
+        assertThat(ClaudeAiClient.UEBERWEISUNG_SYSTEM_PROMPT)
+            .contains("<beschreibung>")
+            .contains("Hausarzt")
+            .contains("Fachrichtung")
+            .doesNotContain("department");
+    }
 }

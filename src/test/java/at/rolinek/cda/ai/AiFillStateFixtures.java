@@ -23,4 +23,13 @@ public final class AiFillStateFixtures {
             List.of(new AiFillState.Risikofaktor("Nikotinabusus")),
             new AiFillState.Patientenverfuegung("keine", "", "", "", ""));
     }
+
+    public static AiFillUeberweisungState sampleUeberweisung() {
+        return new AiFillUeberweisungState(
+            new AiFillState.Patient("Franz", "Huber", "M", "1947-05-03", "06641234567"),
+            new AiFillState.Author("Dr.", "Karl", "Berger"),
+            new AiFillUeberweisungState.Ueberweisung("Nephrologie",
+                "Seit Wochen Müdigkeit, Kreatinin 4,2 mg/dl, Kalium 6,1 mmol/l.",
+                "Chronische Niereninsuffizienz"));
+    }
 }

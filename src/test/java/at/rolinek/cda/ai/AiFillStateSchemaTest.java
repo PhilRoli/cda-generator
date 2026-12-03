@@ -31,4 +31,24 @@ class AiFillStateSchemaTest {
         String json = mapper.writeValueAsString(AiFillStateFixtures.sample());
         assertThat(mapper.readValue(json, AiFillState.class)).isEqualTo(AiFillStateFixtures.sample());
     }
+
+    @Test
+    void ueberweisungJsonKeysMatchTheFrontendStateShape() {
+        JsonNode json = mapper.valueToTree(AiFillStateFixtures.sampleUeberweisung());
+
+        assertThat(json.path("patient").path("familyName").asText()).isEqualTo("Huber");
+        assertThat(json.path("author").path("familyName").asText()).isEqualTo("Berger");
+        assertThat(json.path("ueberweisung").path("fachrichtung").asText()).isEqualTo("Nephrologie");
+        assertThat(json.path("ueberweisung").has("zuweisungsgrund")).isTrue();
+        assertThat(json.path("ueberweisung").has("verdachtsdiagnose")).isTrue();
+        assertThat(json.has("encounter")).isFalse();
+        assertThat(json.has("organization")).isFalse(); // the Ordination is generated client-side
+    }
+
+    @Test
+    void ueberweisungRoundTripsThroughJson() throws Exception {
+        String json = mapper.writeValueAsString(AiFillStateFixtures.sampleUeberweisung());
+        assertThat(mapper.readValue(json, AiFillUeberweisungState.class))
+            .isEqualTo(AiFillStateFixtures.sampleUeberweisung());
+    }
 }
